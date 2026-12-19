@@ -1,0 +1,8 @@
+services:
+  smart:
+    build: .
+    image: smart-landing
+    container_name: smart-landing
+    ports:
+      - "${SMART_PORT:-8090}:80"
+    restart: unless-stopped
