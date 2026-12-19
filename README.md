@@ -1,53 +1,119 @@
-# SMART · v1
+# SMART · v2
 
-**Mesa central de coordinación para proyectos de construcción.**
-Proyecto presentado en HACK 2026 · Cámara Chilena de la Construcción.
+SMART es una plataforma web para coordinar las especialidades de un proyecto de
+construcción: arquitectura, estructura, climatización y eléctrico. Reúne en un solo
+lugar los planos y modelos BIM, los contratos, los plazos y las comunicaciones del
+proyecto. Sobre esa información trabajan agentes de IA que detectan conflictos entre
+especialidades, proponen soluciones y respaldan cada decisión con la normativa
+chilena vigente.
 
-SMART revisa cada cambio entre especialidades, detecta choques e incumplimientos de la norma chilena antes de construir y ordena la aprobación de cada cambio. Funciona sin obligar al equipo a usar un mismo software BIM.
+## Problema que resuelve
 
----
+En un proyecto de construcción cada especialidad trabaja con sus propios planos y
+software. Los choques entre especialidades (una viga que cruza un ducto, una
+canalización que atraviesa un muro cortafuego) suelen aparecer tarde, cuando
+corregirlos cuesta más. Además, las decisiones se toman por chat o correo y no queda
+registro de quién decidió qué ni con qué fundamento.
 
-## Base del proyecto — documentada por Rodrigo Tobar
+SMART adelanta la detección de esos conflictos, centraliza la coordinación y deja
+trazabilidad de cada decisión con su respaldo normativo.
 
-- **Entorno y estructura:** React, Vite, TypeScript y Tailwind, con la estructura inicial de la página, sus estilos base y el logo.
-- **Servidor de comunicaciones:** servidor Express con su lógica y sus tests.
-- **Modelo de datos del dominio:** proyectos, especialidades, escenarios y auditorías.
-- **Paleta de colores** de la aplicación y **datos de ejemplo**, para que la plataforma funcione sin depender de fuentes externas.
-- **Autenticación de prueba** con sus tests.
-- **Motores de cálculo internos**, todos con sus tests:
-  - un motor determinista que evalúa los escenarios de coordinación;
-  - un radar en vivo que sigue el estado de las especialidades;
-  - la gobernanza BIM y un hub empresarial;
-  - un motor que lee y audita planos DXF.
-- **Servicios:** tipos de proveedores, cliente de la API, un motor simulado para funcionar sin backend real y el servicio principal de SmartCota.
-- **Login y navegación:** pantalla y modal de inicio de sesión, panel de conexión y cabecera de navegación.
-- **App integrada:** `App.tsx` conecta el login, la cabecera y las vistas en desarrollo.
+## Funcionalidades
 
-Con esta base, la app tiene inicio de sesión y una cabecera para navegar entre las vistas. Los motores trabajan por dentro y la mayoría de las vistas todavía están en desarrollo.
+### Auditar DXF
+- Carga de planos DXF por especialidad.
+- Unificación de formatos y merge de planos de distintas especialidades.
+- Auditoría automática del contenido de los planos (capas, elementos, inconsistencias).
+- Visor 3D que extruye los planos 2D para revisarlos en volumen.
 
----
+### Visor BIM
+- Lectura de modelos BIM en formato IFC (y RVT).
+- Optimización de mallas para que modelos grandes carguen fluido en el navegador.
+- Visor 3D del modelo, con superposición de planos 2D sobre él.
 
-## Novedades de la v1
+### Mesa IA (sala de coordinación)
+- Mesa de decisión donde se revisan los conflictos entre especialidades.
+- Radar en vivo que muestra el estado y la carga de cada especialista.
+- PR de ingeniería: cada propuesta de cambio se revisa y aprueba como una solicitud
+  formal, con su impacto por especialidad.
+- Motor determinista que evalúa los escenarios de coordinación.
+- Apoyo a la decisión con la curva de MacLeamy (el costo de cambiar crece mientras
+  avanza el proyecto) y la tarjeta "Papelito Manda" (lo escrito y firmado es lo que
+  vale).
 
-### RAG normativo — Max Cantero
-- Terminó de subir los PDF de la normativa al **RAG**.
+### Aprobar
+- Bandeja de aprobaciones con los cambios y entregables pendientes de revisión.
 
-### Agentes de costo, estructura y climatización — Max Cantero
-- Se subió la documentación que da contexto a los agentes de **costo**, **estructura** y **climatización**.
-- Con este material, cada agente revisa los cambios usando la información de su especialidad.
+### Plazos
+- Proyectos con sus hitos y su estado de avance.
 
-### Página de analítica — Cristóbal Walters
-- Avance en la **página de analítica** del proyecto.
+### Contratos BEP y memoria institucional
+- Editor de contratos BEP (BIM Execution Plan): responsabilidades, entregables y
+  estándares de cada especialidad.
+- Grafo semántico que relaciona elementos, especialidades, normas y decisiones.
+- Memoria institucional: registro consultable de las decisiones tomadas y su fundamento.
+- Control de calidad del CDE (entorno común de datos) y seguimiento de contratos.
 
-### Página comercial — Claudio Tapia
-- Avance en la **página comercial** de SMART (`smart.html`):
-  - Portada orientada al negocio: *"Corrige el error en el plano, no en la obra."*
-  - Secciones de problema, solución y un ejemplo interactivo sobre el plano (planta y corte, antes y después).
-  - Cierre con el equipo, sus perfiles de LinkedIn y la participación en HACK 2026.
-  - Logo SMART vectorizado en SVG con sus colores originales.
-  - Empaquetada en **Docker** con nginx.
+### WhatsApp (hub de comunicaciones)
+- Mensajería con los especialistas por WhatsApp (integración con Twilio).
+- Alertas de clash: aviso automático a los especialistas afectados por un choque.
+- Click-to-call para llamar directamente a un especialista desde la plataforma.
+- Plantillas de mensajes reutilizables.
 
----
+### Gobernanza (panel de administración)
+- Gobernanza BIM y estándar ITBIM del proyecto.
+- Configuración de los agentes de IA por especialidad.
+- Administración de webhooks de entrada y salida para integrarse con otros sistemas.
+
+## Arquitectura
+
+```
+Navegador (React + Vite + Tailwind + three.js)
+   │
+   ├── Vistas (src/components)       Interfaz de cada sección
+   ├── Servicios (src/services)      Cliente API, servicio SmartCota, motor simulado
+   └── Motores (src/engine)          DXF, BIM, gobernanza, radar, motor determinista
+   │
+Servidor Express (server.ts)
+   ├── API de comunicaciones          /api/comms/...
+   ├── Webhooks                       /api/webhooks/twilio, /api/webhooks/general
+   └── Sirve la aplicación (Vite)
+   │
+Servicios externos
+   ├── Gemini (Google)                Modelo de IA de los agentes
+   ├── Plataforma agéntica Krivia     Auditoría DXF y GraphRAG normativo
+   └── Twilio                         WhatsApp y llamadas
+```
+
+Los motores de `src/engine` tienen tests unitarios. La plataforma incluye datos de
+ejemplo y un motor simulado, así que se puede usar completa sin conectarse a los
+servicios externos.
+
+## Base normativa (RAG)
+
+Los agentes consultan una base de conocimiento con la normativa chilena, organizada
+por especialidad:
+
+- **Estructura:** LGUC y OGUC, DS 60 y DS 61, NCh433, NCh3171, NCh1537, NCh432,
+  NCh2369, NCh1198.
+- **Climatización:** OGUC 4.1.10 y 4.3.x, NCh3308, NCh3309, DS 594, DS 10, DS 66,
+  DS 38 y planes de descontaminación.
+- **Eléctrico:** normativa SEC (en recopilación).
+
+Los documentos se dividen por artículo o cláusula para que cada decisión cite la
+parte exacta de la norma que la respalda.
+
+## Tecnologías
+
+| Capa | Tecnología |
+|---|---|
+| Interfaz | React 19, TypeScript, Tailwind CSS 4 |
+| Build | Vite |
+| 3D | three.js |
+| Servidor | Node.js, Express |
+| IA | Gemini (`@google/genai`) |
+| Integraciones | Krivia (DXF y GraphRAG), Twilio (WhatsApp y llamadas) |
+
 
 
 ## Equipo

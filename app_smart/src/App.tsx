@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
+import { AdminPanel } from './components/AdminPanel';
 import { ApprovalInboxView } from './components/ApprovalInboxView';
 import { CommsHubView } from './components/CommsHubView';
 import { ConnectionDrawer } from './components/ConnectionDrawer';
 import { ContractsEditor } from './components/ContractsEditor';
+import { CoordinationRoom } from './components/CoordinationRoom';
 import { DxfAuditWorkspaceView } from './components/DxfAuditWorkspaceView';
 import { type GovernanceSubTab, Header } from './components/Header';
 import { LoginModal } from './components/LoginModal';
@@ -67,17 +69,6 @@ function isAdminUrlPath(): boolean {
   if (typeof window === 'undefined') return false;
   const normalized = window.location.pathname.replace(/\/+$/, '');
   return normalized === '/admin' || normalized.startsWith('/admin/');
-}
-
-function ModuloEnDesarrollo({ titulo }: { titulo: string }) {
-  return (
-    <div className="bg-white border border-dashed border-slate-300 rounded p-10 text-center">
-      <h1 className="text-base font-bold text-slate-900">{titulo}</h1>
-      <p className="text-xs text-slate-500 mt-1">
-        Módulo en desarrollo: se integra en un próximo avance.
-      </p>
-    </div>
-  );
 }
 
 export default function App() {
@@ -839,7 +830,48 @@ export default function App() {
           />
         )}
 
-        {activeView === 'decision' && <ModuloEnDesarrollo titulo="Mesa de Decisión" />}
+        {activeView === 'decision' && (
+          <CoordinationRoom
+            projectState={projectState}
+            scenarios={scenarios}
+            specialties={specialties}
+            proposal={proposal}
+            liveReport={liveReport}
+            streamReport={streamReport}
+            convenedSpecialties={convenedSpecialties}
+            round1Verdicts={round1Verdicts}
+            round2Verdicts={round2Verdicts}
+            synthesis={synthesis}
+            activePr={activePr}
+            traces={traces}
+            radarState={radarState}
+            wsState={wsState}
+            isRunning={isRunning}
+            selectedElementId={selectedElementId}
+            dependencies={dependencies}
+            auth={auth}
+            bcfTickets={bcfTickets}
+            onRegisterBcfTicket={handleRegisterBcfTicket}
+            onLoadScenario={handleLoadScenario}
+            onUpdateProposal={(patch) => {
+              setProposal((prev) => ({ ...prev, ...patch }));
+              setStreamReport(null);
+            }}
+            onSelectElement={setSelectedElementId}
+            onRunEvaluation={handleRunEvaluation}
+            onStopEvaluation={handleStopEvaluation}
+            onReplayRunEvents={handleReplayRunEvents}
+            onIngestText={handleIngestText}
+            onIngestFile={handleIngestFile}
+            onBootstrapDxf={handleBootstrapDxf}
+            onPlugPci={handlePlugPci}
+            onUploadSpecialtyDoc={handleUploadSpecialtyDoc}
+            onCreateContract={handleCreateContract}
+            onUpdateContract={handleUpdateContract}
+            onApprovePr={handleApprovePr}
+            onRejectPr={handleRejectPr}
+          />
+        )}
 
         {activeView === 'contracts' && (
           <div className="space-y-4">
@@ -905,7 +937,15 @@ export default function App() {
           </div>
         )}
 
-        {activeView === 'governance' && <ModuloEnDesarrollo titulo="Gobernanza" />}
+        {activeView === 'governance' && (
+          <AdminPanel
+            key={auth.active_tenant_id}
+            activeTenantId={auth.active_tenant_id}
+            initialTab={governanceTab}
+            onActivateInRoom={handleActivateFromAdmin}
+            onAgentsMutated={handleAgentsMutated}
+          />
+        )}
       </main>
 
       <ConnectionDrawer
