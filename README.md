@@ -1,10 +1,36 @@
-# SMART · v5
+# SMART · v6
 
-## Novedades de la v5
+## Bitácora de la v6
 
-### Carga del PRD en Google AI Studio
-- La carga del PRD de experiencia de usuario en **Google AI Studio** (Gemini)
-  tardó **50 minutos**.
+En esta etapa SMART pasó de ser un proyecto en desarrollo a una plataforma desplegada
+y lista para mostrarse. El foco estuvo en dejar todo funcionando en un entorno real y
+en preparar la presentación final.
+
+### Despliegue en Kubernetes
+El proyecto completo quedó desplegado en **Kubernetes**, con sus dos piezas
+funcionando como servicios independientes:
+
+- **Aplicación principal** (`app_smart`): la plataforma de coordinación, con su
+  servidor Node.js/Express y la interfaz en React. Es donde trabajan los agentes de
+  climatización, estructura, regulatorio y costos.
+- **Página de presentación** (`pagina_comercial_smart`): la página que explica qué es
+  SMART y qué problema resuelve, servida con nginx desde su contenedor Docker.
+
+Tener ambas en Kubernetes permite que estén disponibles al mismo tiempo, que cada una
+se actualice sin afectar a la otra y que la demo no dependa del computador de ningún
+integrante.
+
+El siguiente paso es subir este despliegue a **AWS**, para que la aplicación principal
+y la página de presentación queden disponibles en la nube.
+
+### Demo de la presentación
+- La demo está terminada. Recorre el flujo de SMART de principio a fin: desde la
+  página de presentación hasta la aplicación principal, donde se ve cómo los agentes
+  revisan los cambios entre especialidades.
+
+### Preparación de la presentación
+- El equipo está preparando la presentación final del proyecto: ordenando el relato,
+  ensayando la demo y alineando qué muestra cada integrante.
 
 ## Equipo
 
