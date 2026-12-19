@@ -1,13 +1,10 @@
-# SMART · v4
+# SMART · v5
 
-## Novedades de la v4
+## Novedades de la v5
 
-### Implementación del PRD
-- Se definió un **PRD** (documento de requisitos del producto) para refinar la
-  **experiencia de usuario** de la aplicación SMART: hacerla más clara, ordenada y
-  fácil de usar para el equipo de coordinación.
-- El PRD se cargó en **Google AI Studio** (Gemini), que lo está procesando para
-  aplicar esas mejoras en la aplicación.
+### Carga del PRD en Google AI Studio
+- La carga del PRD de experiencia de usuario en **Google AI Studio** (Gemini)
+  tardó **50 minutos**.
 
 ## Equipo
 
