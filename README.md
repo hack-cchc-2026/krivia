@@ -1,18 +1,13 @@
-# SMART · v3
+# SMART · v4
 
-## Novedades de la v3
+## Novedades de la v4
 
-### Agentes de IA en funcionamiento
-Los cuatro agentes de especialidad ya están operativos. Cada uno revisa los cambios
-del proyecto con la información y la normativa de su área:
-
-- **Climatización:** revisa los cambios que afectan a ductos, equipos y ventilación.
-- **Estructural:** revisa los cambios que afectan a vigas, losas, muros y fundaciones.
-- **Regulatorio:** verifica que cada cambio cumpla la normativa chilena vigente.
-- **Costos:** estima el impacto económico de cada cambio en el proyecto.
-
-### Mejoras en la experiencia de usuario
-- La página de SMART se está rediseñando para que sea más clara y fácil de usar.
+### Implementación del PRD
+- Se definió un **PRD** (documento de requisitos del producto) para refinar la
+  **experiencia de usuario** de la aplicación SMART: hacerla más clara, ordenada y
+  fácil de usar para el equipo de coordinación.
+- El PRD se cargó en **Google AI Studio** (Gemini), que lo está procesando para
+  aplicar esas mejoras en la aplicación.
 
 ## Equipo
 
