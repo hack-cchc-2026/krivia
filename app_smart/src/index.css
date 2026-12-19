@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-brand-navy: #0E162B;
+  --color-brand-cobalt: #1B5EF2;
+  --color-brand-cobalt-dark: #154BD1;
+  --color-brand-cyan: #08B6CE;
+  --color-brand-surface: #F5F8FC;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #F5F8FC;
+    color: #0E162B;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Crisp technical scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* Dark console scrollbar */
+.console-scroll::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+@keyframes smartcotaLogoFade {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.smartcota-logo-fade {
+  animation: smartcotaLogoFade 950ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.smartcota-copy-fade {
+  animation: smartcotaLogoFade 950ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

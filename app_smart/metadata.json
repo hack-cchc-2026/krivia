@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix SmartCota Studio UI",
+  "description": "Plataforma multi-tenant de coordinación agéntica y cumplimiento regulatorio para construcción sin BIM con visor multicapa 2D/Z y modo dual.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <rect width="640" height="360" fill="#0F172A"/>
+  <g stroke="#1E293B" stroke-width="1">
+    <path d="M0 60H640M0 120H640M0 180H640M0 240H640M0 300H640"/>
+    <path d="M80 0V360M160 0V360M240 0V360M320 0V360M400 0V360M480 0V360M560 0V360"/>
+  </g>
+  <rect x="20" y="20" width="600" height="320" stroke="#334155" stroke-width="1.5"/>
+  <text x="36" y="46" fill="#38BDF8" font-family="monospace" font-size="13" font-weight="bold">CLASH-2026-03 · CORTE Z PASILLO P2 · ARQ / HVAC</text>
+  <text x="36" y="64" fill="#94A3B8" font-family="monospace" font-size="11">BAJADA DE CIELO A 2.42 m BAJO MÍNIMO LEGAL OGUC 2.45 m (BEP §5.1.2)</text>
+  <!-- Slab -->
+  <rect x="60" y="88" width="520" height="24" fill="#334155" stroke="#94A3B8"/>
+  <text x="72" y="104" fill="#E2E8F0" font-family="monospace" font-size="10">LOSA SUPERIOR NPT +3.10 m</text>
+  <!-- HVAC Duct -->
+  <rect x="140" y="122" width="360" height="44" fill="#0EA5E9" fill-opacity="0.28" stroke="#38BDF8" stroke-width="2"/>
+  <text x="156" y="148" fill="#BAE6FD" font-family="monospace" font-size="12" font-weight="bold">DUCTO HVAC REV-B (INVADE PLENO)</text>
+  <!-- OGUC 2.45m line -->
+  <line x1="60" y1="184" x2="580" y2="184" stroke="#10B981" stroke-dasharray="6 4" stroke-width="2"/>
+  <text x="412" y="178" fill="#34D399" font-family="monospace" font-size="10">MÍNIMO OGUC 2.45 m</text>
+  <!-- Dropped ceiling at 2.42m -->
+  <line x1="60" y1="204" x2="580" y2="204" stroke="#EF4444" stroke-width="3"/>
+  <text x="72" y="224" fill="#FCA5A5" font-family="monospace" font-size="11" font-weight="bold">CIELO RESULTANTE REV-B: 2.42 m (-3 cm FUERA DE NORMA)</text>
+  <rect x="370" y="282" width="234" height="44" fill="#020617" stroke="#334155"/>
+  <text x="382" y="300" fill="#E2E8F0" font-family="monospace" font-size="10">RIESGO OBRA: US$ 34,200</text>
+  <text x="382" y="316" fill="#34D399" font-family="monospace" font-size="10">SOLUCIÓN A: DUCTO BAJO PERFIL</text>
+</svg>

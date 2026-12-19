@@ -1,0 +1,499 @@
+# PRD & Especificación Técnica de Frontend — SmartCota Studio UI (v0.9.0)
+
+## 1. Visión, Objetivo y Propuesta de Valor
+
+**SmartCota** es una plataforma multi-tenant de coordinación agéntica y cumplimiento regulatorio para proyectos de construcción **sin BIM**. Su propósito es detectar, cuantificar y resolver interferencias geométricas (2D/Z), sobrecargas estructurales (kN) y brechas normativas (OGUC, NCh, RIDAA) a partir de insumos reales de obra (planos DXF/PDF/imagen, planillas Excel/CSV, EETT en Word y textos RDI) antes de que lleguen a terreno.
+
+**Objetivo del nuevo frontal (para construir en Google AI Studio):**
+
+* Entregar una interfaz moderna, de estética técnica de alto contraste (*Architectural CAD / Industrial SaaS*), limpia y fácil de configurar para demos ejecutivas y operación real.
+* Incorporar un **Visor Multicapa con Superposición de Planos e Imágenes** (plano base en PNG/JPG/PDF superpuesto con geometría vectorial, vector de desplazamiento, mapa de calor de choque Shapely, vista fantasma de soluciones y corte vertical Z).
+* Operar en **Modo Dual (Backend Real / Emulador Integrado)** para poder previsualizar, probar y adaptar toda la experiencia dentro de Google AI Studio sin depender de tener levantados FastAPI, PostgreSQL, Neo4j o Amazon Bedrock en ese momento.
+
+---
+
+## 2. Arquitectura de Configuración y Modo Emulador (Dual-Mode)
+
+Para que el frontal funcione de inmediato en AI Studio y se conecte con cero fricción al backend `v0.9.0` cuando esté disponible, toda la capa de datos debe abstraerse detrás de un patrón **Data Provider (`apiClient.ts` + `mockEngine.ts`)**.
+
+### 2.1 Panel de Configuración Rápida (*Connection & Runtime Drawer*)
+
+Accesible desde un ícono de conexión en el header superior y persistido en `localStorage`:
+
+* **Selector de Modo de Operación:**
+* `EMULATED (Demo Offline)`: ejecuta un motor local en TypeScript que emula respuestas REST, cálculos geométricos/cargas deterministas y streaming SSE en tiempo real con latencias configurables (`Rápido 0.4x`, `Realista 1x`).
+* `LIVE (Backend FastAPI)`: apunta al servidor real SmartCota `v0.9.0`.
+
+
+
+
+* **API Base URL editable en vivo:** por defecto `VITE_API_URL` o `[http://127.0.0.1:8000](http://127.0.0.1:8000)`, editable sin recompilar (útil para túneles `ngrok`, Cloudflare Tunnel o despliegues en nube).
+
+
+* **Diagnóstico 1-Clic (`Probar /health`):** muestra semáforos reales de versión, `postgres.dialect`, `graph.connected` (Neo4j), `llm.model_id` (`us.anthropic.claude-haiku-5-5`) y `hierarchical_rag`.
+
+
+* **Auto-Fallback inteligente:** si en modo `LIVE` el fetch inicial a `/health` falla por CORS o servidor apagado, muestra un banner no intrusivo ofreciendo activar `Modo Emulado` con un clic.
+
+### 2.2 Qué debe emular exactamente `mockEngine.ts`
+
+Para que la simulación sea fiel al comportamiento real del backend:
+
+1. **Cálculo determinista real en el navegador:**
+* Intersección 2D de rectángulos (`BBox2D`) devolviendo `overlaps`, `overlap_x_cm`, `overlap_y_cm`, `overlap_bbox` y `violates_critical_shear`.
+
+
+* Fórmula sanitaria de pendiente mínima (`2%`), diámetro (`0.11 m`), holgura de accesorios (`0.06 m`) y bajada directa en Z contra `clear_height_min_m` (`2.45 m`) y pleno `HVAC` (`2.60–2.90 m`).
+
+
+* Capacidad de carga en kN (`(current_load_kn + delta_load_kn) / max_load_kn > 0.90`).
+
+
+* Ranking determinista de opciones (`OPCION_A`, `OPCION_B`, `OPCION_C`) por puntaje de viabilidad técnica, estado regulatorio, costo USD y días de atraso.
+
+
+
+
+2. **Simulador SSE paralelo real:**
+* Emite secuencialmente `trace` (`DETERMINISTIC_AUDIT`) → `deterministic_report` → `convened_specialties` → ola paralela `ROUND_1` con timers escalonados (`ARQ`, `EST`, `SAN`, `REG`, `COSTO` resolviendo en distinto orden) → ola paralela `ROUND_2` → `orchestrator_synthesis` → `pr_ready` con `notifications_dispatched`.
+
+
+
+
+3. **Estado mutable en memoria (con opción "Reset Demo"):**
+* Permite aprobar/rechazar PRs actualizando la revisión (`Rev-A` → `Rev-B`) y desplazando realmente los elementos en el plano, enchufar la especialidad `PCI`, crear/editar contratos, y ejecutar CRUD completo de Empresas, Usuarios, Proyectos, Aristas y Asignaciones en el panel de Administración.
+
+
+
+
+4. **Semillas precargadas idénticas al backend:**
+* **Caso 1 (`shaft_s2`):** `SHAFT_S2` (`x=12.0, y=4.5, w=0.8, h=0.6`) vs `VIGA_V14` (`x=12.9, y=4.2, w=0.3, h=4.0`, zona crítica de corte, `150/180 kN`), `CTR_CIELO_P2`, `CTR_EST_P3`, recintos `REC_PASILLO_P2`/`P3` y partidas `PART_EST_014` ($4,200, 7d), `PART_SAN_022` ($1,850, 3d), `PART_ARQ_008` ($950, 1d).
+
+
+* **Caso 2 (`cielo_p2`):** `CIELO_PASILLO_P2` (`delta_z = -0.18 m`) vs `DUCTO_HVAC_P2` y `CTR_CIELO_P2` (cota resultante `2.42 m < 2.45 m`), partidas `PART_HVAC_019` ($2,850, 4d), `PART_ARQ_012` ($750, 1d).
+
+
+* **Caso 3 (`Sobrecarga VIGA_V14`):** `VIGA_V14` con `delta_load_kn = +25.0 kN` (`175/180 kN` = `97.2%` > `90%`).
+
+
+
+
+
+---
+
+## 3. Sistema Visual y Motor de Superposición de Planos e Imágenes
+
+### 3.1 Identidad Visual (*Design System*)
+
+* **Estética:** *Modern Architectural Engineering Studio*. Fondo base claro técnico (`#F4F6F9`) con paneles blancos de bordes nítidos (`1px solid #E2E8F0`) y header/consolas oscuras (`#0F172A`) que recuerdan a visores CAD profesionales.
+* **Tipografía:** Sans geométrica (`Inter` o `Plus Jakarta Sans`) para UI y monoespaciada (`JetBrains Mono`) para cotas, coordenadas, IDs de elementos, costos USD, rutas RAG y trazas de hilos.
+* **Semántica cromática estricta (consistente en planos, grafos y tarjetas):**
+* `ARQ`: Azul cielo (`#0284C7`)
+
+
+* `EST` / Choque físico: Rojo carmesí (`#DC2626`) con achurado diagonal para zonas críticas de corte
+
+
+* `SAN`: Verde esmeralda (`#16A34A`)
+
+
+* `HVAC` / Propuesta en evaluación: Ámbar (`#D97706`)
+
+
+* `PCI`: Rosa técnico (`#DB2777`)
+
+
+* `REG` (Cumplimiento Regulatorio / OGUC / NCh): Violeta (`#7C3AED`)
+
+
+* Solución recomendada / Preview viable: Verde menta translúcido (`rgba(16, 185, 129, 0.28)` con borde `#059669`)
+
+
+
+
+
+### 3.2 Motor de Superposición Multicapa (*Blueprint Overlay Canvas*)
+
+Este es el componente estrella de la vista central. Debe soportar **capas apilables sincronizadas en el mismo sistema de coordenadas (metros)** con controles de zoom/pan (rueda del mouse + arrastre + botón "Ajustar a pantalla"):
+
+| Capa | Descripción visual | Controles de usuario |
+| --- | --- | --- |
+| **Capa 0 — Plano Base / Imagen (Underlay)** | Permite cargar una imagen real de plano de planta (`.png`, `.jpg`, `.webp`) o activar un **plano arquitectónico sintético emulado** (muros, pasillo, ejes A-B-C / 1-2-3, cotas de arquitectura) para demos sin archivo. | Subir imagen, slider de **Opacidad (`0%–100%`)**, **Escala (`px/m`)**, ajuste fino **Offset X / Y**, **Rotación**, filtro **Invertir / Blueprint Azul**, y candado **Bloquear calibración**. |
+| **Capa 1 — Elementos Vigentes (Línea Base)** | Render vectorial SVG sobre la imagen de cada `ProjectElement` (`bbox_2d` o `polygon_2d`) con achurado de zona crítica de corte en vigas estructurales.
+
+ | Toggle On/Off, clic para seleccionar elemento objetivo y consultar sus dependencias en Neo4j.
+
+ |
+| **Capa 2 — Propuesta Delta (Rev-B)** | Silueta punteada en Ámbar en `(x + dx, y + dy)`, flecha vectorial desde el centroide original y etiqueta de carga (`+25 kN`) o cota (`-18 cm`).
+
+ | Toggle On/Off, arrastre interactivo opcional (*drag-to-propose*) que actualiza `delta_x_m` y `delta_y_m` en tiempo real. |
+| **Capa 3 — Mapa de Conflicto Shapely (Overlay)** | Pintado exacto del rectángulo `overlap_bbox` en rojo achurado con pulso suave y badge flotante `CHOQUE 25×60 cm (CORTE)`. Permite además alternar con el SVG oficial generado por el backend (`GET /proposals/{pr_id}/conflict.svg` o `detReport.conflict_svg`).
+
+ | Toggle On/Off + **Comparador Antes/Después** (slider vertical cortina entre estado `Rev-A` y conflicto `Rev-B` / opción seleccionada). |
+| **Capa 4 — Preview Fantasma (*What-If* de Opciones)** | Al hacer *hover* o seleccionar `OPCION_A`, `OPCION_B` u `OPCION_C` en la tabla del PR, proyecta en verde translúcido la posición resultante (`recommended_delta_x_m / y_m`) sobre el plano base para validar visualmente que libra la viga.
+
+ | Activación automática al pasar el cursor o fijar opción. |
+| **Panel Acoplado — Corte Vertical (Z)** | Diagrama de elevación sincronizado mostrando losa superior (`+3.20 m`), franja `SAN`, franja `HVAC`, zona roja de invasión vertical cuando hay desvío o bajada de cielo, y línea roja punteada de altura libre mínima normativa (`2.45 m`).
+
+ | Colapsable o vista dividida horizontal/vertical; botón de descarga `.svg`.
+
+ |
+
+---
+
+## 4. Arquitectura de Navegación y Pantallas (UX)
+
+### 4.1 Barra Superior Global (*Header*)
+
+* **Identidad y Proyecto Activo:** Logo SmartCota + nombre del proyecto activo + píldora de revisión (`Rev-A` / `Rev-B`) + banner contextual si se activó una arista específica desde Administración.
+
+
+* **Navegación Principal (4 vistas):**
+1. `Sala de Coordinación` (workbench principal de operación e ingesta)
+2. `Grafo & Contratos` (explorador ampliado de Neo4j RF-02 + editor visual/JSON de Contratos RF-03)
+3. `Administración` (CRUD Multi-Tenant PostgreSQL: Empresas, Usuarios, Proyectos/Aristas, Alertas)
+4. `Memoria & Consultas` (precedentes institucionales, telemetría de tiempos y chat técnico `/ask`)
+
+
+* **Controles de Sistema (derecha):**
+* Píldora de estado (`LIVE` verde / `SIMULADO` ámbar) que abre el **Drawer de Configuración**.
+* Indicadores compactos de `Neo4j` y `PostgreSQL`.
+
+
+* **Switcher de Empresa (`X-Tenant-Id`):** desplegable visible cuando el usuario JWT tiene membresías activas; al cambiar recarga contexto y remonta `<AdminPanel>`.
+
+
+* **Botón Sesión JWT:** abre modal de login (`admin@smartcota.cl` / `smartcota2026` pre-rellenable en demo) o muestra email + rol activo + Logout.
+
+
+
+
+
+### 4.2 Vista 1: Sala de Coordinación (Layout 3 Columnas + Panel Inferior PR)
+
+1. **Columna Izquierda — Entradas y Contexto (25% ancho):**
+* **Tarjetas de Escenarios Rápidos:** Caso 1 (`Shaft S2 +35 cm`), Caso 2 (`Cielo P2 -18 cm`), Caso 3 (`Sobrecarga Viga V-14 +25 kN`).
+
+
+* **Ingesta Multi-Documento (RF-01):** caja de texto RDI + zona *drag-and-drop* para archivos (`.dxf`, `.pdf`, `.png`, `.jpg`, `.xlsx`, `.csv`, `.docx`, `.txt`, `.md`) + botón `Bootstrap DXF`. Muestra tarjeta de resultado con confianza %, entidades extraídas (`element_id`, `level`, `axes_ref`) y alerta de **Guarda Anti-Alucinación (`NEEDS_CLARIFICATION`)** con preguntas concretas si faltan cotas.
+
+
+* **Especialidades Activas:** chips con contador de documentos EETT cargados, botón `+ Enchufar PCI` en vivo y cargador rápido de EETT por especialidad.
+
+
+
+
+2. **Columna Central — Visor de Ingeniería y Controles Delta (45% ancho):**
+* **Tabs:** `Superposición 2D + Corte Z` | `Grafo Neo4j (RF-02)` | `Contratos (RF-03)`.
+
+
+* **Barra de Propuesta Activa (RF-04):** selector de elemento objetivo + controles numéricos con *sliders* rápidos para `Delta X (m)`, `Delta Y (m)`, `Delta Z (m)` y `Carga (kN)` + botón principal destacado **`Ejecutar Coordinación Agéntica`**.
+
+
+
+
+3. **Columna Derecha — Inteligencia Determinista, Regulatoria y Debate en Vivo (30% ancho):**
+* **Tarjeta Motor Determinista (RF-05):** veredicto binario (`CONFLICTO FÍSICO` / `SIN CHOQUE DURO`), choques Shapely (`cm × cm`, holgura, corte), pleno sanitario/cielo (`bajada cm`, `altura libre m`) y barra de utilización de carga (`kN`, `% vs límite 90%`).
+
+
+* **Semáforo Regulatorio:** estado consolidado (`COMPLIANT` / `CONDITIONAL` / `NON_COMPLIANT`), normas evaluadas, lista de violaciones y bandera de `Modificación de Permiso de Edificación`.
+
+
+* **Monitor de Ejecución Paralela (SSE `trace` en vivo):** consola oscura compacta + barras/carriles visuales que muestran los hilos `R1_0..R1_4` ejecutándose en paralelo, sus tiempos en `ms`, cantidad de llamadas RAG y paso a `R2` y `ORCHESTRATOR`.
+
+
+* **Mesa Multi-Agente (RF-06):** feed progresivo por Ronda 1 (dictamen + citas RAG con distinción visual `[TECHNICAL]` índigo vs `[REGULATORY]` violeta y la `question_asked` exacta) y Ronda 2 (réplicas y concesiones), más tarjeta del Orquestador Validador con alertas de consistencia.
+
+
+
+
+4. **Panel Inferior (Ancho Completo) — Pull Request de Ingeniería (RF-07):**
+* Encabezado con `pr_id`, badge de estado (`PENDING_APPROVAL` / `APPROVED` / `REJECTED`) y botones de descarga (`Croquis .svg` y `RDI .md`).
+
+
+* **Tabla Comparativa de Opciones Rankeadas (`#1`, `#2`, `#3`):** opción, descripción técnica, viabilidad técnica, estado regulatorio, impacto en USD, días de atraso y botón `Elegir` (con preview en vivo en el plano al hacer hover).
+
+
+* **Banda de Notificaciones Despachadas:** chips mostrando cada aviso automático disparado por Email/WhatsApp (`[EMAIL]`, `[WHATSAPP]`, destinatario, especialidad y estado).
+
+
+* **Compuerta Human-in-the-Loop:** campos de Aprobador, Rol, Justificación y botones `Aprobar Opción` / `Rechazar PR` (deshabilitados con tooltip explicativo si el usuario autenticado no posee permiso `pr:approve` / `pr:reject`).
+
+
+* **Visor RDI Markdown:** modal o acordeón con el borrador/resolución final de la RDI lista para copiar o descargar.
+
+
+
+
+
+### 4.3 Vista 2: Administración Multi-Tenant (`/admin/*`)
+
+* Mantiene las 4 sub-pestañas funcionales conectadas a PostgreSQL:
+
+
+1. **Empresas y Especialidades:** alta de `Tenant` (Constructora, Inmobiliaria, Ingeniería, Subcontratista, Inspección), RUT y catálogo dinámico de especialidades.
+
+
+2. **Usuarios y Perfiles N:M:** alta de personas con correo, WhatsApp y contraseña; vinculación a múltiples empresas con roles RBAC (`SUPER_ADMIN`, `TENANT_ADMIN`, `PROJECT_DIRECTOR`, `SPECIALIST_LEAD`, `REGULATORY_AUDITOR`, `FIELD_ENGINEER`, `VIEWER`).
+
+
+3. **Proyectos, Aristas y Equipo:** alta de proyectos desde plantilla (`shaft_s2`/`cielo_p2`), creación de Aristas (`Workstreams`) con checkboxes de especialidades permitidas, asignación de personas con canales de alerta (Email/WhatsApp) y botón **`Activar en Sala + Neo4j`** que sincroniza el subgrafo aislado por `tenant_id` y navega a la Sala con el contexto cargado.
+
+
+4. **Bitácora y Prueba de Alertas:** envío de prueba por canal (`email` / `whatsapp`) y tabla auditable de notificaciones despachadas.
+
+
+
+
+
+### 4.4 Vista 3: Memoria Institucional, Telemetría y Asistente (`/ask`)
+
+* **Precedentes de Obra (`GET/POST /memory/precedents`):** tarjetas filtrables por disciplina y tipo de elemento, más formulario para registrar políticas corporativas manuales.
+
+
+* **Telemetría (`GET /telemetry/summary`):** KPIs de corridas totales, latencia promedio, tasa de validación y estado de trazas.
+
+
+* **Asistente Técnico (`POST /ask`):** panel de preguntas en lenguaje natural sobre el estado vigente del proyecto.
+
+
+
+---
+
+## 5. Contrato Completo de Consumo de APIs (Backend v0.9.0)
+
+### 5.1 Autenticación y Cabeceras Globales
+
+Todas las peticiones (incluyendo el `fetch` del stream SSE) deben inyectar:
+
+```http
+Authorization: Bearer <jwt_token>
+X-Tenant-Id: <active_tenant_id>
+
+```
+
+### 5.2 Mapa de Endpoints REST
+
+| Módulo | Método y Ruta | Request / Parámetros | Response Clave | Permiso RBAC (si `AUTH_STRICT=true`) |
+| --- | --- | --- | --- | --- |
+| **Auth** | `POST /auth/login`
+
+ | `{ email, password }`
+
+ | `LoginResponse` (`access_token`, `context`)
+
+ | Público |
+| **Auth** | `GET /auth/me`
+
+ | Header Bearer + `X-Tenant-Id`
+
+ | `AuthContext` (`memberships`, `permissions`)
+
+ | JWT válido
+
+ |
+| **Sistema** | `GET /health`
+
+ | — | `version`, `postgres`, `graph`, `llm`, `hierarchical_rag`
+
+ | Público |
+| **Escenarios** | `GET /scenarios`
+
+ | — | `ScenarioSummary[]`
+
+ | Público |
+| **Escenarios** | `POST /scenarios/{id}/load?reset=true`
+
+ | `id`: `shaft_s2` | `cielo_p2`
+
+ | `{ loaded, state: ProjectState }`
+
+ | Autenticado
+
+ |
+| **Proyecto** | `GET /project/state`
+
+ | — | `{ scenario_id, state, revision_history }`
+
+ | Público |
+| **Grafo RF-02** | `GET /graph/elements/{id}/dependencies`
+
+ | `id` del elemento
+
+ | `ElementDependencyView` (`neo4j` | `in_memory`)
+
+ | Público |
+| **Contratos RF-03** | `POST /contracts` / `PUT /contracts/{id}`
+
+ | `InterfaceContract` / `ContractUpdateRequest`
+
+ | `InterfaceContract`
+
+ | `contract:write`
+
+ |
+| **Especialidades** | `GET /specialties` / `POST /specialties`
+
+ | `SpecialtyManifest`
+
+ | `SpecialtyManifest[]` / `SpecialtyManifest`
+
+ | `specialty:docs` (POST)
+
+ |
+| **Especialidades** | `POST /specialties/{id}/docs/file`
+
+ | `FormData`: `file`, `title?`
+
+ | `SpecialtyDoc`
+
+ | `specialty:docs`
+
+ |
+| **Ingesta RF-01** | `POST /ingest/text`
+
+ | `{ text, requested_by, source_document? }`
+
+ | `IngestionResult` (`status`, `extracted_entities`, `extracted_proposal`)
+
+ | `ingest:upload`
+
+ |
+| **Ingesta RF-01** | `POST /ingest/file` / `POST /ingest/dxf/bootstrap`
+
+ | `FormData`: `file`, `notes?`, `requested_by?`
+
+ | `IngestionResult` / `{ state, dxf_summary }`
+
+ | `ingest:upload`
+
+ |
+| **Coordinación** | `POST /proposals/evaluate/stream`
+
+ | `ChangeProposalRequest`
+
+ | Stream `text/event-stream` (ver §5.3)
+
+ | Autenticado + acceso tenant
+
+ |
+| **Coordinación** | `GET /proposals` / `GET /proposals/{pr_id}/conflict.svg`
+
+ | — | `EngineeringPR[]` / `image/svg+xml`
+
+ | Público |
+| **Compuerta RF-07** | `POST /proposals/{pr_id}/approve`
+
+ | `{ selected_option_id, approver_name, approver_role, justification }`
+
+ | `EngineeringPR` (`APPROVED`)
+
+ | `pr:approve`
+
+ |
+| **Compuerta RF-07** | `POST /proposals/{pr_id}/reject`
+
+ | `{ reviewer_name, reviewer_role, reason }`
+
+ | `EngineeringPR` (`REJECTED`)
+
+ | `pr:reject`
+
+ |
+| **Admin** | `/admin/roles`, `/admin/tenants`, `/admin/users`, `/admin/projects`, `/admin/notifications`
+
+ | Ver `admin_schemas.py`
+
+ | Listados y recursos creados
+
+ | `tenant:manage`, `user:manage`, `project:manage`
+
+ |
+| **Admin** | `POST /admin/projects/{id}/activate`
+
+ | — | `{ activated_project_id, tenant_id, workstreams, state }`
+
+ | Autenticado + acceso tenant
+
+ |
+| **Extras** | `GET/POST /memory/precedents`, `GET /telemetry/summary`, `POST /ask`
+
+ | `ManualPrecedentRequest` / `{ question }`
+
+ | Precedentes / Métricas / `{ answer }`
+
+ | Autenticado (POST)
+
+ |
+
+### 5.3 Protocolo de Streaming SSE (`POST /proposals/evaluate/stream`)
+
+Usar `fetch` con `ReadableStream` (no `EventSource`, porque requiere `POST` con JSON body y cabeceras `Authorization` / `X-Tenant-Id`), parseando bloques separados por `\n\n` con líneas `event:` y `data:`:
+
+1. `event: trace` → `{ timestamp, thread?, stage, message, duration_ms?, ... }`. Registrar en consola del navegador (`console.info`) y en el visor de trazas en vivo.
+
+
+2. `event: deterministic_report` → `DeterministicReport`. Pinta de inmediato los choques Shapely, el corte vertical Z y los KPIs deterministas antes de que respondan los LLMs.
+
+
+3. `event: convened_specialties` → `{ specialties: string[] }`. Enciende los chips y carriles de las especialidades convocadas.
+
+
+4. `event: round_1_verdict` → `SpecialistVerdict`. Llega uno por cada hilo paralelo a medida que termina (`as_completed`).
+
+
+5. `event: round_2_verdict` → `SpecialistVerdict`. Llega en paralelo si hubo conflicto/condicional y Ronda 2 está activa.
+
+
+6. `event: orchestrator_synthesis` → `OrchestratorSynthesis`. Renderiza el dictamen regulatorio consolidado, la tabla rankeada de opciones y preselecciona `recommended_option_id`.
+
+
+7. `event: pr_ready` → `EngineeringPR`. Habilita los botones de aprobación/rechazo, descarga de `.svg`/`.md` y muestra las notificaciones despachadas (`notifications_dispatched`).
+
+
+
+---
+
+## 6. Prompt Maestro listo para pegar en Google AI Studio
+
+Copia y pega este bloque junto con las secciones anteriores (o úsalo directamente como instrucción principal en **Google AI Studio -> Build**) para generar el frontal completo:
+
+```text
+Actúa como un Arquitecto Frontend Senior y Diseñador UI/UX especializado en software técnico de ingeniería y construcción (CAD/BIM-lite).
+
+Construye la aplicación web "SmartCota Studio UI (v0.9.0)" en React 18 + TypeScript (strict) + Tailwind CSS + Lucide Icons, siguiendo estrictamente este PRD:
+
+1. ARQUITECTURA DUAL-MODE (LIVE + EMULADOR INTEGRADO):
+- Implementa una capa de servicios desacoplada (`services/smartcotaService.ts`) con dos implementaciones intercambiables en caliente desde un Drawer de Configuración en el header:
+  a) `LiveApiProvider`: consume el backend FastAPI real (`VITE_API_URL`, por defecto `http://127.0.0.1:8000`) enviando `Authorization: Bearer <token>` y `X-Tenant-Id: <tenant_id>`, incluyendo consumo SSE real vía `fetch` + `ReadableStream` en `POST /proposals/evaluate/stream`.
+  b) `MockEmulatorProvider` (activo por defecto si el backend no responde a `/health`): emula al 100% los 3 escenarios (`SHAFT_S2 +35cm`, `CIELO_PASILLO_P2 -18cm`, `VIGA_V14 +25kN`), realiza cálculos deterministas reales en TypeScript (intersección 2D bbox, pendiente sanitaria 2%, altura libre vs 2.45m, utilización kN vs 90% y ranking de opciones), simula el streaming SSE paralelo con eventos `trace` en vivo, y mantiene estado CRUD mutable para Administración Multi-Tenant.
+
+2. VISOR MULTICAPA CON SUPERPOSICIÓN DE PLANOS E IMÁGENES (`PlanOverlayCanvas.tsx`):
+- Permite subir cualquier imagen de plano 2D (PNG/JPG/WEBP) o activar un plano arquitectónico base generado por defecto.
+- Incluye controles de calibración de la imagen superpuesta: slider de Opacidad (0-100%), Escala, Offset X/Y, Rotación, modo Blueprint y Zoom/Pan.
+- Renderiza 4 capas vectoriales SVG con toggles independientes encima de la imagen:
+  1) Elementos vigentes (Rev-A) coloreados por especialidad (`ARQ`, `EST` con achurado de zona crítica de corte, `SAN`, `HVAC`, `PCI`).
+  2) Propuesta Delta (Rev-B) en ámbar punteado con flecha vectorial.
+  3) Zona exacta de choque Shapely (`overlap_bbox`) en rojo achurado con etiqueta `cm × cm` y opción de alternar con el SVG del backend (`/proposals/{pr_id}/conflict.svg`) + slider comparador Antes/Después.
+  4) Ghost Preview en verde translúcido al pasar el cursor sobre cualquier opción del PR (`OPCION_A/B/C`).
+- Incluye el Corte Vertical (Z) acoplado debajo (Losa +3.20m, franjas SAN/HVAC, invasión roja y línea normativa OGUC 2.45m) y botón de descarga SVG.
+
+3. CUATRO VISTAS PRINCIPALES CON ESTÉTICA INDUSTRIAL LIMPIA:
+- Header oscuro (`slate-900`) con switcher de vistas (`Sala Coordinación`, `Grafo & Contratos`, `Administración`, `Memoria & Q&A`), píldora de conexión (`SIMULADO`/`LIVE` + Neo4j/PG), Switcher de Empresa (`X-Tenant-Id`) y Login JWT (modal con credenciales demo `admin@smartcota.cl` / `smartcota2026`).
+- Sala de Coordinación (3 columnas + panel inferior PR):
+  * Izquierda: Escenarios rápidos (3 casos), Ingesta Multi-Documento (RDI texto + subida de archivos + alerta `NEEDS_CLARIFICATION` si la RDI es ambigua) y Especialidades (`+ Enchufar PCI` + carga EETT).
+  * Centro: Visor de Superposición 2D+Z, Grafo Semántico Neo4j clicable (muestra dependencias por `location`, `elevation`, `capacity`), Editor de Contratos RF-03 (vista amigable + JSON) y panel de parámetros Delta (X, Y, Z, kN) + botón "Ejecutar Coordinación Agéntica".
+  * Derecha: KPIs del Motor Determinista, Semáforo Regulatorio (OGUC/NCh + permiso), Consola de Trazas en Vivo (mostrando los hilos paralelos `R1_0..R1_4` y sus tiempos en ms), y Feed de Debate en 2 Rondas con badges diferenciados para citas RAG `[TECHNICAL]` y `[REGULATORY]`.
+  * Inferior: Pull Request de Ingeniería con tabla rankeada (`#1..#3`), notificaciones despachadas (Email/WhatsApp), compuerta Human-in-the-Loop (Aprobar/Rechazar respetando permisos RBAC) y descarga de Croquis `.svg` y RDI `.md`.
+- Administración Multi-Tenant: sub-tabs Empresas, Usuarios/Membresías N:M, Proyectos/Aristas/Asignaciones (con botón "Activar en Sala + Neo4j") y Bitácora/Prueba de Notificaciones.
+- Memoria & Q&A: lista y creación de precedentes, KPIs de telemetría y chat técnico `/ask`.
+
+4. CALIDAD DE DISEÑO Y CÓDIGO:
+- Tipografía `Inter` + `JetBrains Mono` para cotas, costos y trazas.
+- Sin dependencias pesadas innecesarias (usa SVG nativo para planos y grafo para máxima nitidez y velocidad).
+- Todo en español técnico de ingeniería y construcción (Chile).
+- Entrega código modular, completamente funcional en modo emulado desde el primer render y listo para cambiar a modo Live pegando la URL del backend FastAPI.
+
+```
+
+Si quieres, el siguiente paso puede ser refinar el **esquema JSON de datos mock** para incluir un plano arquitectónico SVG base detallado (con pasillo, muros, puerta, shaft y viga a escala real) que AI Studio pueda incrustar como Capa 0 de ejemplo inmediato. ¿Lo preparamos o prefieres probar primero este PRD directo en AI Studio?
