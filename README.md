@@ -32,6 +32,10 @@ y la página de presentación queden disponibles en la nube.
 - El equipo está preparando la presentación final del proyecto: ordenando el relato,
   ensayando la demo y alineando qué muestra cada integrante.
 
+## Demo del proyecto
+
+Mira el video de la demo de SMART en YouTube: https://youtu.be/tFJanMFjJlc
+
 ## Equipo
 
 | Integrante | Rol | LinkedIn |
